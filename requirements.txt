@@ -1,0 +1,17 @@
+crawl4ai
+liteparse
+qdrant-client
+langchain-text-splitters
+uvicorn
+fastembed
+python-multipart
+llama-cpp-python
+sqlalchemy
+psycopg2-binary
+fastapi
+pydantic
+requests
+python-dotenv
+flashrank 
+uvicorn
+langchain-text-splitters
