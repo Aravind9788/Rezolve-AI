@@ -3,757 +3,431 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rezolve AI Assistant</title>
-    <meta name="description" content="Rezolve AI-powered support assistant.">
+    <title>Nexus AI — Enterprise Omnichannel AI Platform (Web + WhatsApp)</title>
+    <meta name="description" content="Custom AI Agents for Web and WhatsApp with In-Memory RAG, Zero Hallucinations, and Dedicated Analytics Dashboard.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            /* Clean Light Theme Palette */
-            --brand-primary: #0EA5E9; /* Rezolve AI Blue */
-            --brand-hover: #0284C7;
-            --brand-light: #E0F2FE;
-            --bg-body: #F3F4F6;
-            --bg-chat: #FFFFFF;
-            --text-main: #1F2937;
-            --text-muted: #6B7280;
-            --border-color: #E5E7EB;
-            --msg-ai-bg: #F3F4F6;
-            --msg-user-bg: var(--brand-primary);
-            
-            /* Shadows for depth */
-            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-            
-            /* Radii */
-            --radius-md: 12px;
-            --radius-lg: 16px;
-            --radius-xl: 24px;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-            font-family: 'Inter', sans-serif; 
-            background-color: var(--bg-body); 
-            color: var(--text-main); 
-            height: 100vh; 
-            overflow: hidden; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-        }
-
-        /* Simulated Website Background */
-        .demo-background { 
-            text-align: center; 
-            padding: 20px;
-            max-width: 600px;
-        }
-        .demo-background h1 { font-size: 2.5rem; margin-bottom: 12px; color: var(--text-main); font-weight: 700; }
-        .demo-background p { color: var(--text-muted); font-size: 1.1rem; line-height: 1.6; }
-        .demo-instruction {
-            display: inline-block;
-            margin-top: 30px;
-            padding: 12px 24px;
-            background: #fff;
-            border-radius: 99px;
-            box-shadow: var(--shadow-md);
-            color: var(--text-main);
-            font-weight: 500;
-        }
-        .demo-instruction svg { width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; color: var(--brand-primary); }
-
-        /* ── Widget Container ── */
-        .chat-widget {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 380px;
-            height: 650px;
-            max-height: calc(100vh - 48px);
-            background: var(--bg-chat);
-            border-radius: var(--radius-xl);
-            box-shadow: var(--shadow-xl);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            transform-origin: bottom right;
-            z-index: 1000;
-        }
-        
-        .chat-widget.closed {
-            transform: scale(0);
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        /* ── Launcher Button ── */
-        .chat-launcher {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 60px;
-            height: 60px;
-            background: linear-gradient(135deg, var(--brand-primary), var(--brand-hover));
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: var(--shadow-lg);
-            z-index: 999;
-            transition: transform 0.2s, box-shadow 0.2s;
-            color: white;
-            border: none;
-        }
-        .chat-launcher:hover { transform: scale(1.05); box-shadow: var(--shadow-xl); }
-        .chat-launcher.hidden { transform: scale(0); pointer-events: none; opacity: 0; }
-        .chat-launcher svg { width: 28px; height: 28px; }
-
-        /* ── Header ── */
-        .chat-header {
-            padding: 18px 20px;
-            background: #ffffff;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-            z-index: 10;
-        }
-        .header-brand { display: flex; align-items: center; gap: 12px; }
-        .brand-icon {
-            width: 38px; height: 38px;
-            background: linear-gradient(135deg, var(--brand-primary), var(--brand-hover));
-            border-radius: 10px;
-            display: flex; align-items: center; justify-content: center;
-            color: white;
-            box-shadow: 0 4px 10px rgba(14, 165, 233, 0.3);
-        }
-        .brand-icon svg { width: 20px; height: 20px; }
-        .brand-info { display: flex; flex-direction: column; }
-        .brand-name { font-weight: 600; font-size: 15px; color: var(--text-main); }
-        .brand-status { font-size: 12px; color: #10B981; display: flex; align-items: center; gap: 5px; font-weight: 500; margin-top: 2px;}
-        .status-dot { width: 6px; height: 6px; background: #10B981; border-radius: 50%; animation: pulse 2s infinite; }
-        
-        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.4); } 70% { box-shadow: 0 0 0 4px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
-
-        .header-actions { display: flex; gap: 4px; }
-        .header-btn {
-            background: transparent; border: none; color: var(--text-muted); width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
-        }
-        .header-btn:hover { background: var(--bg-body); color: var(--text-main); }
-        .header-btn svg { width: 18px; height: 18px; }
-
-        /* ── Chat Area ── */
-        .chat-area { 
-            flex: 1; 
-            overflow-y: auto; 
-            padding: 20px; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 16px; 
-            scroll-behavior: smooth; 
-        }
-        .chat-area::-webkit-scrollbar { width: 5px; }
-        .chat-area::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 10px; }
-
-        /* Welcome Block */
-        .welcome-card { 
-            background: #fff; 
-            border-radius: var(--radius-lg); 
-            padding: 16px 18px; 
-            text-align: left; 
-            margin-bottom: 8px; 
-            border: 1px solid var(--border-color); 
-            box-shadow: var(--shadow-sm);
-        }
-        .welcome-title { font-weight: 600; font-size: 15px; margin-bottom: 6px; color: var(--text-main); }
-        .welcome-text { font-size: 13.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px; }
-        .quick-replies { display: flex; flex-wrap: wrap; gap: 8px; }
-        .qr-chip {
-            background: #fff; 
-            border: 1px solid var(--brand-primary); 
-            color: var(--brand-primary); 
-            padding: 7px 14px; 
-            border-radius: 99px; 
-            font-size: 12.5px; 
-            font-weight: 500; 
-            cursor: pointer; 
-            transition: all 0.2s; 
-            font-family: 'Inter', sans-serif;
-            box-shadow: var(--shadow-sm);
-        }
-        .qr-chip:hover { 
-            background: var(--brand-primary); 
-            color: #fff; 
-            transform: translateY(-1px);
-        }
-
-        /* Messages */
-        .msg-row { display: flex; gap: 10px; max-width: 85%; align-items: flex-end; animation: fadeInMsg 0.3s ease; }
-        @keyframes fadeInMsg { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        
-        .msg-row.ai { align-self: flex-start; }
-        .msg-row.user { align-self: flex-end; flex-direction: row-reverse; }
-        
-        .msg-avatar {
-            width: 30px; height: 30px; 
-            border-radius: 50%; 
-            background: var(--brand-light); 
-            color: var(--brand-primary); 
-            display: flex; align-items: center; justify-content: center; 
-            flex-shrink: 0; 
-            margin-bottom: 4px;
-        }
-        .msg-avatar svg { width: 16px; height: 16px; }
-        
-        .bubble-container { display: flex; flex-direction: column; }
-        
-        .bubble { 
-            padding: 12px 16px; 
-            font-size: 14px; 
-            line-height: 1.5; 
-            border-radius: var(--radius-lg); 
-            word-break: break-word; 
-        }
-        .msg-row.ai .bubble { 
-            background: var(--msg-ai-bg); 
-            color: var(--text-main); 
-            border-bottom-left-radius: 4px; 
-        }
-        .msg-row.user .bubble { 
-            background: var(--msg-user-bg); 
-            color: white; 
-            border-bottom-right-radius: 4px; 
-            box-shadow: var(--shadow-sm); 
-        }
-        .msg-row.error .bubble { 
-            background: #FEF2F2; 
-            color: #DC2626; 
-            border: 1px solid #FCA5A5; 
-        }
-
-        .msg-time { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
-        .msg-row.ai .msg-time { text-align: left; margin-left: 4px; }
-        .msg-row.user .msg-time { text-align: right; margin-right: 4px; }
-
-        /* Markdown Styles in Bubbles */
-        .bubble strong { font-weight: 600; }
-        .bubble ul, .bubble ol { padding-left: 20px; margin: 8px 0; }
-        .bubble li { margin-bottom: 4px; }
-        .msg-row.ai .bubble code { background: #E5E7EB; padding: 2px 5px; border-radius: 4px; font-family: monospace; font-size: 12.5px; color: #1F2937; }
-        .msg-row.user .bubble code { background: rgba(255,255,255,0.2); padding: 2px 5px; border-radius: 4px; font-family: monospace; font-size: 12.5px; color: #fff; }
-        .bubble p { margin-bottom: 8px; }
-        .bubble p:last-child { margin-bottom: 0; }
-
-        /* Typing Indicator */
-        .typing-bubble { display: flex; gap: 5px; padding: 15px 18px !important; align-items: center; }
-        .typing-dot { width: 6px; height: 6px; background: var(--text-muted); border-radius: 50%; animation: typeBounce 1.4s infinite ease-in-out; opacity: 0.5; }
-        .typing-dot:nth-child(1) { animation-delay: 0s; }
-        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
-        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
-        @keyframes typeBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); opacity: 1; } }
-
-        /* ── Input Area ── */
-        .input-area { 
-            padding: 16px; 
-            background: #fff; 
-            border-top: 1px solid var(--border-color); 
-        }
-        .input-box { 
-            display: flex; 
-            align-items: flex-end; 
-            gap: 10px; 
-            background: var(--bg-body); 
-            border-radius: var(--radius-lg); 
-            padding: 8px 10px 8px 16px; 
-            border: 1px solid transparent; 
-            transition: border-color 0.2s, background 0.2s; 
-        }
-        .input-box:focus-within { 
-            border-color: var(--brand-primary); 
-            background: #fff; 
-            box-shadow: 0 0 0 3px rgba(14,165,233,0.1); 
-        }
-        
-        .chat-input { 
-            flex: 1; 
-            border: none; 
-            background: transparent; 
-            outline: none; 
-            font-family: 'Inter', sans-serif; 
-            font-size: 14px; 
-            color: var(--text-main); 
-            resize: none; 
-            max-height: 120px; 
-            padding: 10px 0; 
-            line-height: 1.5; 
-        }
-        .chat-input::placeholder { color: #9CA3AF; }
-        
-        .send-btn { 
-            background: var(--brand-primary); 
-            border: none; 
-            width: 38px; 
-            height: 38px; 
-            border-radius: 50%; 
-            color: white; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            cursor: pointer; 
-            transition: all 0.2s; 
-            flex-shrink: 0; 
-            margin-bottom: 2px;
-            box-shadow: 0 2px 6px rgba(14,165,233,0.4);
-        }
-        .send-btn:hover:not(:disabled) { background: var(--brand-hover); transform: scale(1.05); }
-        .send-btn:disabled { background: #D1D5DB; cursor: not-allowed; box-shadow: none; }
-        .send-btn svg { width: 18px; height: 18px; position: relative; left: -1px; }
-
-        .footer-branding { text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 10px; font-weight: 500; }
-
-        /* ── Admin Modal ── */
-        .modal-overlay { 
-            position: fixed; inset: 0; 
-            background: rgba(17, 24, 39, 0.6); 
-            backdrop-filter: blur(4px); 
-            display: none; 
-            align-items: center; 
-            justify-content: center; 
-            z-index: 2000; 
-            animation: fadeIn 0.2s; 
-        }
-        .modal-overlay.open { display: flex; }
-        
-        .modal-card { 
-            background: #fff; 
-            width: 90%; 
-            max-width: 480px; 
-            border-radius: var(--radius-xl); 
-            padding: 28px; 
-            box-shadow: var(--shadow-xl); 
-            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
-        }
-        
-        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .modal-title { font-size: 18px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 8px;}
-        .modal-title svg { color: var(--brand-primary); }
-        .modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 4px; border-radius: 6px; transition: 0.2s; }
-        .modal-close:hover { background: var(--bg-body); color: var(--text-main); }
-        
-        .modal-section { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
-        .modal-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-        .modal-label { font-size: 13.5px; font-weight: 600; color: var(--text-main); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
-        
-        .modal-input { 
-            width: 100%; padding: 10px 14px; 
-            border: 1px solid var(--border-color); 
-            border-radius: 8px; 
-            font-family: 'Inter', sans-serif; font-size: 14px; 
-            margin-bottom: 12px; transition: 0.2s; 
-        }
-        .modal-input:focus { border-color: var(--brand-primary); outline: none; box-shadow: 0 0 0 3px rgba(14,165,233,0.1); }
-        .modal-input[type="file"] { padding: 8px; cursor: pointer; }
-        
-        .modal-btn { 
-            width: 100%; padding: 10px; 
-            border-radius: 8px; font-weight: 500; font-size: 14px; 
-            cursor: pointer; transition: 0.2s; border: none; 
-        }
-        .modal-btn.primary { background: var(--brand-primary); color: white; box-shadow: 0 2px 4px rgba(14,165,233,0.3); }
-        .modal-btn.primary:hover:not(:disabled) { background: var(--brand-hover); }
-        .modal-btn.secondary { background: #F3F4F6; color: var(--text-main); border: 1px solid #D1D5DB; }
-        .modal-btn.secondary:hover:not(:disabled) { background: #E5E7EB; }
-        .modal-btn:disabled { opacity: 0.6; cursor: not-allowed; box-shadow: none; }
-
-        .status-msg { font-size: 12.5px; margin-top: 10px; padding: 10px 12px; border-radius: 6px; display: none; font-weight: 500; }
-        .status-msg.ok { background: #ECFDF5; color: #059669; border: 1px solid #D1FAE5; }
-        .status-msg.err { background: #FEF2F2; color: #DC2626; border: 1px solid #FEE2E2; }
-        .status-msg.load { background: #EFF6FF; color: #2563EB; border: 1px solid #DBEAFE; }
-
-        /* ── Responsive ── */
-        @media (max-width: 480px) {
-            .chat-widget { 
-                width: 100%; height: 100%; 
-                bottom: 0; right: 0; 
-                border-radius: 0; 
-                max-height: 100vh; 
-            }
-            .chat-launcher { bottom: 16px; right: 16px; }
-            .demo-background { padding: 20px 10px; }
-            .demo-background h1 { font-size: 2rem; }
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
 
-    <!-- Demo Background (Simulating your website) -->
-    <div class="demo-background">
-        <h1>Rezolve AI Technologies</h1>
-        <div class="demo-instruction">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-            </svg>
-            Click the chat icon below
-        </div>
-    </div>
-
-    <!-- Chat Launcher Button -->
-    <button class="chat-launcher" id="chat-launcher" onclick="toggleChat()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-    </button>
-
-    <!-- Chat Widget Window -->
-    <div class="chat-widget closed" id="chat-widget">
-        <!-- Header -->
-        <div class="chat-header">
-            <div class="header-brand">
-                <div class="brand-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M13 2L4 14h8l-1 8 9-12h-8l1-8z"/>
-                    </svg>
-                </div>
-                <div class="brand-info">
-                    <span class="brand-name">Rezolve AI Assistant</span>
-                    <span class="brand-status"><span class="status-dot"></span> Online</span>
-                </div>
-            </div>
-            <div class="header-actions">
-                <button class="header-btn" title="Clear Chat" onclick="clearChat()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                    </svg>
-                </button>
-                <button class="header-btn" title="Admin Panel" onclick="openAdmin()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/>
-                        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
-                    </svg>
-                </button>
-                <button class="header-btn" title="Close" onclick="toggleChat()" style="margin-left: 2px;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-        </div>
-
-        <!-- Chat Area -->
-        <div class="chat-area" id="chat-area">
-            <div class="welcome-card" id="welcome-card">
-                <div class="welcome-title">Hi there! 👋</div>
-                <div class="welcome-text">I'm Rezolve AI, your intelligent assistant. I can help answer questions about our IT services, cloud solutions, core banking, and more. How can I help you today?</div>
-                <div class="quick-replies" id="quick-replies">
-                    <button class="qr-chip" onclick="sendQuick('What services do you offer?')">Our Services</button>
-                    <button class="qr-chip" onclick="sendQuick('Tell me about your Cloud Solutions')">Cloud Solutions</button>
-                    <button class="qr-chip" onclick="sendQuick('How can I contact Rezolve AI?')">Contact Us</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Input Area -->
-        <div class="input-area">
-            <div class="input-box">
-                <textarea id="chat-input" class="chat-input" placeholder="Type your message..." rows="1" oninput="autoResize(this)" onkeydown="handleEnter(event)"></textarea>
-                <button class="send-btn" id="send-btn" onclick="sendMessage()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                </button>
-            </div>
-            <div class="footer-branding">Powered by Rezolve AI RAG Engine</div>
-        </div>
-    </div>
-
-    <!-- Admin Modal -->
-    <div class="modal-overlay" id="admin-modal" onclick="handleOverlayClick(event)">
-        <div class="modal-card" id="admin-modal-card">
-            <div class="modal-header">
-                <div class="modal-title">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
-                        <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
-                    </svg>
-                    Admin Console
-                </div>
-                <button class="modal-close" onclick="closeAdmin()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
-                        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-
-            <div class="modal-section">
-                <div class="modal-label">Web Scraper Pipeline</div>
-                <input type="text" id="scrape-url" class="modal-input" placeholder="e.g. https://rezolve.ai">
-                <button id="btn-scrape" class="modal-btn primary" onclick="adminScrape()">Scrape & Ingest</button>
-                <div class="status-msg" id="status-scrape"></div>
-            </div>
-
-            <div class="modal-section">
-                <div class="modal-label">Document Ingestion (PDF, MD, TXT)</div>
-                <input type="file" id="file-upload" class="modal-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.rtf,.md,.txt,.png,.jpg,.jpeg">
-                <button id="btn-upload" class="modal-btn primary" onclick="adminUpload()">Upload & Index</button>
-                <div class="status-msg" id="status-upload"></div>
-            </div>
-
-            <div class="modal-section" style="border:none;">
-                <div class="modal-label">Vector Database Control</div>
-                <button id="btn-sync" class="modal-btn secondary" onclick="adminSync()">Force Manual Sync</button>
-                <div class="status-msg" id="status-sync"></div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        // Use your existing API base routing
-        const API_BASE = "https://catchiest-trinh-nonhierarchically.ngrok-free.dev";
-        
-        let localSessionToken = localStorage.getItem("rezolve_ai_session_token");
-        if (!localSessionToken) {
-            localSessionToken = "web-client-" + Math.random().toString(36).substring(2, 15);
-            localStorage.setItem("rezolve_ai_session_token", localSessionToken);
-        }
-
-        /* ── Widget Toggle ── */
-        function toggleChat() {
-            const widget = document.getElementById('chat-widget');
-            const launcher = document.getElementById('chat-launcher');
-            if (widget.classList.contains('closed')) {
-                widget.classList.remove('closed');
-                launcher.classList.add('hidden');
-                setTimeout(() => document.getElementById('chat-input').focus(), 300);
-            } else {
-                widget.classList.add('closed');
-                launcher.classList.remove('hidden');
-            }
-        }
-
-        /* ── Utilities ── */
-        function autoResize(el) {
-            el.style.height = 'auto';
-            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-        }
-
-        function handleEnter(e) {
-            if (e.key === 'Enter' && !e.shiftKey) { 
-                e.preventDefault(); 
-                sendMessage(); 
-            }
-        }
-
-        function scrollToBottom() {
-            const area = document.getElementById('chat-area');
-            area.scrollTop = area.scrollHeight;
-        }
-
-        function ts() {
-            return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        }
-
-        function escapeHTML(str) {
-            const d = document.createElement('div');
-            d.appendChild(document.createTextNode(str));
-            return d.innerHTML;
-        }
-
-        function formatMarkdown(text) {
-            text = escapeHTML(text);
-            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-            text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
-            text = text.replace(/^[\-\*] (.+)$/gm, '<li>$1</li>');
-            text = text.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
-            text = text.replace(/\n/g, '<br>');
-            return text;
-        }
-
-        /* ── UI Builders ── */
-        function aiAvatarHTML() {
-            return `<div class="msg-avatar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+    <nav class="navbar">
+        <a href="#" class="nav-brand">
+            <div class="brand-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2L4 14h8l-1 8 9-12h-8l1-8z"/>
                 </svg>
-            </div>`;
-        }
+            </div>
+            <span class="brand-text">Nexus AI</span>
+            <span class="brand-badge">Omnichannel RAG</span>
+        </a>
+        <div class="nav-links">
+            <a href="#services" class="nav-link">Services</a>
+            <a href="#usecases" class="nav-link">Industry Solutions</a>
+            <a href="#demo-station" class="nav-link">Live Simulators</a>
+            <a href="#security" class="nav-link">Terms & SLA</a>
+            <a href="#contact" class="nav-link">Founder</a>
+            <button class="btn btn-primary" onclick="bookSetupEmail()">Book Setup Now</button>
+        </div>
+    </nav>
 
-        function hideWelcome() {
-            const wc = document.getElementById('welcome-card');
-            if (wc) wc.style.display = 'none';
-        }
+    <section class="hero">
+        <div class="hero-pill">
+            <span>⚡ Custom AI Agents for Web & WhatsApp Business</span>
+        </div>
+        <h1>Automate Customer Support & Sales with <span class="gradient">Omnichannel AI</span></h1>
+        <p>We build, train, and deploy custom AI assistants directly on your <strong>Website and official WhatsApp Business</strong>. Powered by in-memory hybrid RAG, zero hallucinations, automatic lead qualification, and a custom analytics dashboard.</p>
+        <div class="hero-actions">
+            <a href="#demo-station" class="btn btn-primary btn-lg">🎮 Test Live Interactive Demo</a>
+            <button class="btn btn-outline btn-lg" onclick="bookSetupEmail()">📩 Book Custom Setup (48h)</button>
+        </div>
+        <div class="feature-ribbon">
+            <div class="ribbon-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                Zero-Disk RAM Security
+            </div>
+            <div class="ribbon-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                Official WhatsApp Business API
+            </div>
+            <div class="ribbon-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                Custom Lead Analytics Dashboard
+            </div>
+            <div class="ribbon-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                100% Grounded Answers
+            </div>
+        </div>
+    </section>
 
-        function appendUserMsg(text) {
-            const area = document.getElementById('chat-area');
-            area.insertAdjacentHTML('beforeend', `
-                <div class="msg-row user">
-                    <div class="bubble-container">
-                        <div class="bubble">${escapeHTML(text)}</div>
-                        <div class="msg-time">${ts()}</div>
+    <div class="section-container" id="services">
+        <div class="section-header">
+            <span class="section-badge">What We Provide</span>
+            <h2 class="section-title">Complete End-to-End AI Solution</h2>
+            <p class="section-subtitle">Everything required to turn your documents, policies, and catalogs into an active conversational sales and support representative.</p>
+        </div>
+
+        <div class="services-grid">
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                     </div>
-                </div>`);
-            scrollToBottom();
-        }
+                    <div class="service-title">Dual Omnichannel Deployment</div>
+                    <div class="service-desc">We integrate the AI directly into your company Website chat widget and official Meta WhatsApp Business Cloud API under one single unified knowledge base.</div>
+                </div>
+            </div>
 
-        function appendTyping() {
-            const id = 'typing-' + Date.now();
-            const area = document.getElementById('chat-area');
-            area.insertAdjacentHTML('beforeend', `
-                <div class="msg-row ai" id="${id}">
-                    ${aiAvatarHTML()}
-                    <div class="bubble-container">
-                        <div class="bubble typing-bubble">
-                            <span class="typing-dot"></span>
-                            <span class="typing-dot"></span>
-                            <span class="typing-dot"></span>
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                    </div>
+                    <div class="service-title">Custom Lead & Analytics Dashboard</div>
+                    <div class="service-desc">Get a dedicated web dashboard to view live leads, customer contact details, conversation transcripts, popular queries, and export reports in real-time.</div>
+                </div>
+            </div>
+
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    </div>
+                    <div class="service-title">In-Memory Multi-Doc Ingestion</div>
+                    <div class="service-desc">Zero-disk parsing of PDFs, Word documents, Excel sheets, and live website pages. Data streams directly to RAM vector stores with absolute confidentiality.</div>
+                </div>
+            </div>
+
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    </div>
+                    <div class="service-title">Automated Lead Qualification Funnel</div>
+                    <div class="service-desc">Intelligently captures user inquiries, collects Name, Email, and Phone numbers through conversational natural language flow, and syncs directly to your CRM.</div>
+                </div>
+            </div>
+
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+                    </div>
+                    <div class="service-title">Done-For-You 48-Hour Setup</div>
+                    <div class="service-desc">No technical headache. We handle end-to-end vector indexing, prompt calibration, server deployment, domain DNS setup, and WhatsApp verification.</div>
+                </div>
+            </div>
+
+            <div class="service-card">
+                <div>
+                    <div class="service-icon-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    </div>
+                    <div class="service-title">Zero Hallucination Hybrid RAG</div>
+                    <div class="service-desc">Dense + BM25 dual-vector search with FlashRank cross-encoder reranking guarantees that answers come 100% from your verified company documents.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-container" id="usecases" style="background: white; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+        <div class="section-header">
+            <span class="section-badge">Industry Tailored Solutions</span>
+            <h2 class="section-title">Built for High-Impact Business Verticals</h2>
+            <p class="section-subtitle">See how Nexus AI transforms customer interactions across diverse industry operations.</p>
+        </div>
+
+        <div class="usecase-grid">
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">🏥</div>
+                    <div>
+                        <div class="usecase-heading">Hospitals & Healthcare</div>
+                        <div class="usecase-tags">Clinics · Diagnostics · Hospitals</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Doctor availability, OPD timings, and department guidance</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Instant patient intake & appointment lead capture</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Emergency desk number & insurance coverage FAQ routing</li>
+                </ul>
+            </div>
+
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">🏢</div>
+                    <div>
+                        <div class="usecase-heading">Real Estate & Builders</div>
+                        <div class="usecase-tags">Developers · Brokers · Agencies</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Instant 24/7 property pricing, floor plans & brochure sharing</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Automated buyer budget qualification & site visit booking</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Real-time lead alerts directly sent to your sales team</li>
+                </ul>
+            </div>
+
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">💼</div>
+                    <div>
+                        <div class="usecase-heading">B2B & Corporate Enterprises</div>
+                        <div class="usecase-tags">SaaS · IT Services · Consultancies</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>24/7 technical customer support & service catalog queries</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Instant internal policy, SLA, and RFP knowledge lookups</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>High-value enterprise client lead routing</li>
+                </ul>
+            </div>
+
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">🛍️</div>
+                    <div>
+                        <div class="usecase-heading">E-Commerce & Retail</div>
+                        <div class="usecase-tags">D2C · Stores · Marketplaces</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Automated product recommendations & size/catalog inquiries</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Instant shipping, return policy, and order tracking guidance</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>WhatsApp abandoned cart recovery & support</li>
+                </ul>
+            </div>
+
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">🎓</div>
+                    <div>
+                        <div class="usecase-heading">Colleges & Education</div>
+                        <div class="usecase-tags">Universities · EdTech · Academies</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Course admission guidance, syllabus lookups & fee structures</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Prospective student counseling and inquiry collection</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Hostel, exam schedule, and campus policy FAQs</li>
+                </ul>
+            </div>
+
+            <div class="usecase-card">
+                <div class="usecase-header">
+                    <div class="usecase-badge">⚖️</div>
+                    <div>
+                        <div class="usecase-heading">Legal, Finance & Insurance</div>
+                        <div class="usecase-tags">Law Firms · Chartered Accountants · Wealth</div>
+                    </div>
+                </div>
+                <ul class="usecase-list">
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Complex policy and terms and conditions clarification</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Initial consultation questionnaire & intake screening</li>
+                    <li class="usecase-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Direct booking with advisors & lawyers</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-container" id="demo-station">
+        <div class="section-header">
+            <span class="section-badge">Live Interactive Testing</span>
+            <h2 class="section-title">Upload Knowledge & Test Simulators</h2>
+            <p class="section-subtitle">Upload your sample documents or scrape your live website URL. Test questions on the live Web Chat and WhatsApp simulators below.</p>
+        </div>
+
+        <div class="ingest-grid">
+            <div class="ingest-card">
+                <div>
+                    <div class="ingest-card-header">
+                        <div class="ingest-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        </div>
+                        <div>
+                            <div class="ingest-title">Multi-Document Batch Upload (OCR)</div>
+                            <div class="ingest-desc">PDF, DOCX, TXT, MD, Images (Direct to RAM)</div>
                         </div>
                     </div>
-                </div>`);
-            scrollToBottom();
-            return id;
-        }
-
-        function appendAIMsg(html, isError = false) {
-            const area = document.getElementById('chat-area');
-            const rowClass = isError ? 'msg-row ai error' : 'msg-row ai';
-            area.insertAdjacentHTML('beforeend', `
-                <div class="${rowClass}">
-                    ${aiAvatarHTML()}
-                    <div class="bubble-container">
-                        <div class="bubble">${html}</div>
-                        <div class="msg-time">${ts()}</div>
+                    <div class="input-group">
+                        <input type="file" id="multi-file-input" multiple class="text-input" accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg">
+                        <button class="btn btn-primary" id="btn-upload-docs" onclick="handleDocumentUpload()">Upload & Index Files</button>
                     </div>
-                </div>`);
-            scrollToBottom();
-        }
+                </div>
+                <div class="status-badge" id="upload-status"></div>
+            </div>
 
-        /* ── Core Interactions ── */
-        async function sendMessage() {
-            const input = document.getElementById('chat-input');
-            const sendBtn = document.getElementById('send-btn');
-            const query = input.value.trim();
-            if (!query) return;
-
-            input.value = '';
-            input.style.height = 'auto';
-            sendBtn.disabled = true;
-
-            hideWelcome();
-            appendUserMsg(query);
-            const typingId = appendTyping();
-
-            try {
-                const res = await fetch(`${API_BASE}/chat`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: query, session_id: localSessionToken })
-                });
-                const data = await res.json();
-                document.getElementById(typingId)?.remove();
-
-                if (res.ok) {
-                    appendAIMsg(formatMarkdown(data.answer));
-                } else {
-                    appendAIMsg(escapeHTML(data.detail || 'Something went wrong.'), true);
-                }
-            } catch (err) {
-                document.getElementById(typingId)?.remove();
-                appendAIMsg('Unable to reach the server. Please check your connection.', true);
-            } finally {
-                sendBtn.disabled = false;
-                scrollToBottom();
-                input.focus();
-            }
-        }
-
-        function sendQuick(msg) {
-            document.getElementById('chat-input').value = msg;
-            sendMessage();
-        }
-
-        function clearChat() {
-            if (!confirm('Clear chat history?')) return;
-            localSessionToken = "web-client-" + Math.random().toString(36).substring(2, 15);
-            localStorage.setItem("rezolve_ai_session_token", localSessionToken);
-            
-            const area = document.getElementById('chat-area');
-            area.innerHTML = `
-                <div class="msg-row ai">
-                    ${aiAvatarHTML()}
-                    <div class="bubble-container">
-                        <div class="bubble">Chat history cleared. How can I help you today?</div>
-                        <div class="msg-time">${ts()}</div>
+            <div class="ingest-card">
+                <div>
+                    <div class="ingest-card-header">
+                        <div class="ingest-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                        </div>
+                        <div>
+                            <div class="ingest-title">Live Website Web Scraper</div>
+                            <div class="ingest-desc">Crawl company domains into unified vector space</div>
+                        </div>
                     </div>
-                </div>`;
-            scrollToBottom();
-        }
+                    <div class="input-group">
+                        <input type="url" id="scrape-url-input" class="text-input" placeholder="https://yourcompany.com">
+                        <button class="btn btn-primary" id="btn-scrape-url" onclick="handleWebScrape()">Scrape & Ingest to Memory</button>
+                    </div>
+                </div>
+                <div class="status-badge" id="scrape-status"></div>
+            </div>
+        </div>
 
-        /* ── Admin Functions ── */
-        function openAdmin() { document.getElementById('admin-modal').classList.add('open'); }
-        function closeAdmin() { document.getElementById('admin-modal').classList.remove('open'); }
-        function handleOverlayClick(e) { if (e.target === document.getElementById('admin-modal')) closeAdmin(); }
+        <div class="section-header">
+            <h2 class="section-title">Live Channel Simulators</h2>
+            <p class="section-subtitle">Switch tabs to test how your uploaded knowledge performs across Web Widget and WhatsApp.</p>
+        </div>
 
-        function showStatus(id, msg, isErr, isLoading = false) {
-            const el = document.getElementById(id);
-            if (isLoading) {
-                el.innerHTML = msg;
-                el.className = 'status-msg load';
-                el.style.display = 'block';
-            } else {
-                el.textContent = msg;
-                el.className = 'status-msg ' + (isErr ? 'err' : 'ok');
-                el.style.display = 'block';
-                setTimeout(() => el.style.display = 'none', 5000);
-            }
-        }
+        <div class="playground-tabs">
+            <button class="tab-btn active" id="tab-web" onclick="switchSimulator('web')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                Web Chat Widget
+            </button>
+            <button class="tab-btn" id="tab-wa" onclick="switchSimulator('wa')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                WhatsApp Mobile Simulator
+            </button>
+        </div>
 
-        async function adminScrape() {
-            const url = document.getElementById('scrape-url').value.trim();
-            if (!url) return showStatus('status-scrape', 'Please enter a URL.', true);
-            const btn = document.getElementById('btn-scrape');
-            btn.textContent = 'Scraping...'; btn.disabled = true;
-            showStatus('status-scrape', 'Scraping and indexing data... Please wait.', false, true);
-            
-            try {
-                const res = await fetch(`${API_BASE}/admin/scrape`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url })
-                });
-                const data = await res.json();
-                res.ok ? showStatus('status-scrape', '✓ Data scraped and ingested successfully.') : showStatus('status-scrape', data.detail || 'Scrape failed.', true);
-            } catch { showStatus('status-scrape', 'Connection to server failed.', true); }
-            finally { btn.textContent = 'Scrape & Ingest'; btn.disabled = false; document.getElementById('scrape-url').value = ''; }
-        }
+        <div class="sim-container">
+            <div class="sim-pane active" id="pane-web">
+                <div class="web-widget-card">
+                    <div class="widget-header">
+                        <div class="widget-brand">
+                            <div class="widget-logo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L4 14h8l-1 8 9-12h-8l1-8z"/></svg>
+                            </div>
+                            <div>
+                                <div class="widget-info-title">Nexus AI Assistant</div>
+                                <div class="widget-info-status"><span class="widget-dot"></span> Online</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chat-body" id="web-chat-body">
+                        <div class="msg-bubble-wrap ai">
+                            <div class="bubble-txt">
+                                <strong>Hello! 👋</strong> I'm Nexus AI. Ask me anything about our services, pricing, terms and conditions, or support.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chat-foot">
+                        <div class="quick-chip-row">
+                            <div class="quick-chip" onclick="fillAndSend('web', 'What services do you provide?')">Services</div>
+                            <div class="quick-chip" onclick="fillAndSend('web', 'What are your terms and conditions?')">Terms & Policies</div>
+                            <div class="quick-chip" onclick="fillAndSend('web', 'How can I contact support?')">Contact Info</div>
+                        </div>
+                        <div class="chat-bar">
+                            <input type="text" id="web-input" class="chat-input-field" placeholder="Type a message..." onkeydown="handleKey(event, 'web')">
+                            <button class="chat-send-btn" onclick="sendChatMessage('web')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-        async function adminUpload() {
-            const fi = document.getElementById('file-upload');
-            if (!fi.files.length) return showStatus('status-upload', 'Select a file.', true);
-            const fd = new FormData(); fd.append('file', fi.files[0]);
-            const btn = document.getElementById('btn-upload');
-            btn.textContent = 'Uploading...'; btn.disabled = true;
-            showStatus('status-upload', 'Processing document and vectors...', false, true);
-            
-            try {
-                const res = await fetch(`${API_BASE}/admin/upload-document`, { method: 'POST', body: fd });
-                const data = await res.json();
-                res.ok ? showStatus('status-upload', '✓ Document indexed successfully.') : showStatus('status-upload', data.detail || 'Upload failed.', true);
-            } catch { showStatus('status-upload', 'Connection failed.', true); }
-            finally { btn.textContent = 'Upload & Index'; btn.disabled = false; fi.value = ''; }
-        }
+            <div class="sim-pane" id="pane-wa">
+                <div class="phone-frame">
+                    <div class="phone-notch"><div class="notch-bar"></div></div>
+                    <div class="wa-screen">
+                        <div class="wa-topbar">
+                            <div class="wa-contact">
+                                <div class="wa-avatar">N</div>
+                                <div class="wa-name-wrap">
+                                    <div class="wa-contact-name">Nexus AI Verified ✓</div>
+                                    <div class="wa-contact-status">Official Business Account</div>
+                                </div>
+                            </div>
+                            <div class="wa-actions">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                            </div>
+                        </div>
+                        <div class="wa-chat-body" id="wa-chat-body">
+                            <div class="wa-bubble-wrap ai">
+                                <div class="wa-bubble">
+                                    Welcome to <strong>Nexus AI WhatsApp Support</strong>. How can we assist you with our services and solutions today?
+                                </div>
+                                <div class="wa-time-row"><span>Just now</span></div>
+                            </div>
+                        </div>
+                        <div class="wa-input-bar">
+                            <div class="wa-input-box">
+                                <input type="text" id="wa-input" class="wa-text-input" placeholder="Type WhatsApp message..." onkeydown="handleKey(event, 'wa')">
+                            </div>
+                            <button class="wa-send-btn" onclick="sendChatMessage('wa')">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-        async function adminSync() {
-            const btn = document.getElementById('btn-sync');
-            btn.textContent = 'Syncing...'; btn.disabled = true;
-            try {
-                const res = await fetch(`${API_BASE}/admin/sync-database`, { method: 'POST' });
-                res.ok ? showStatus('status-sync', '✓ Database synced.') : showStatus('status-sync', 'Sync failed.', true);
-            } catch { showStatus('status-sync', 'Connection failed.', true); }
-            finally { btn.textContent = 'Force Manual Sync'; btn.disabled = false; }
-        }
-    </script>
+    <div class="section-container" id="security">
+        <div class="guarantees-card">
+            <span class="section-badge" style="background: rgba(56, 189, 248, 0.15); color: #38BDF8;">Enterprise Terms & Guarantees</span>
+            <h2 style="font-size: 2rem; font-weight: 800; margin: 12px 0;">Security, Privacy & SLA Commitments</h2>
+            <p style="color: #94A3B8; max-width: 650px;">Your company data and proprietary documents never leave your protected boundaries.</p>
+
+            <div class="guarantees-grid">
+                <div class="guarantee-box">
+                    <div class="guarantee-title">🔒 100% In-Memory RAM Privacy</div>
+                    <div class="guarantee-desc">Uploaded PDFs, DOCX files, and scraped HTML are parsed directly in RAM. Zero temporary files are written to unencrypted disk storage.</div>
+                </div>
+                <div class="guarantee-box">
+                    <div class="guarantee-title">📊 Full Lead & Data Ownership</div>
+                    <div class="guarantee-desc">All customer leads, email addresses, phone records, and chat transcripts belong 100% to you and are accessible through your private dashboard.</div>
+                </div>
+                <div class="guarantee-box">
+                    <div class="guarantee-title">⚡ 99.9% Uptime & SLA Guarantee</div>
+                    <div class="guarantee-desc">High-speed cloud deployment with dedicated load balancing ensuring instant responses even during heavy customer traffic spikes.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-container" id="contact" style="padding-top: 20px;">
+        <div class="founder-card">
+            <div class="founder-info">
+                <div class="founder-title-badge">Direct Founder Consultation</div>
+                <div class="founder-name">Aravind Narayanan</div>
+                <div class="founder-bio">Founder & Lead AI Solutions Architect at Nexus AI. We specialize in custom enterprise RAG pipelines, WhatsApp Cloud API integrations, and custom business dashboards tailored to your exact business workflow.</div>
+                <div class="founder-contacts">
+                    <a href="mailto:aravindsumathi97@gmail.com" class="contact-row">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                        aravindsumathi97@gmail.com
+                    </a>
+                    <a href="https://wa.me/916381122175" target="_blank" class="contact-row">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                        +91 63811 22175
+                    </a>
+                </div>
+            </div>
+            <div class="founder-action-btns">
+                <button class="btn btn-primary btn-lg" onclick="bookSetupEmail()">📩 Book Setup via Email</button>
+                <a href="https://wa.me/916381122175?text=Hi%20Aravind,%20I%20am%20interested%20in%20setting%20up%20Nexus%20AI%20for%20my%20business." target="_blank" class="btn btn-emerald btn-lg">💬 Message on WhatsApp</a>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-nav">
+            <a href="#services" class="footer-link">Services</a>
+            <a href="#usecases" class="footer-link">Industries</a>
+            <a href="#demo-station" class="footer-link">Live Simulators</a>
+            <a href="#security" class="footer-link">Terms & SLA</a>
+            <a href="mailto:aravindsumathi97@gmail.com" class="footer-link">Contact</a>
+        </div>
+        <div>Nexus AI Enterprise Omnichannel Platform · Engineered by Aravind Narayanan · Powered by FastEmbed & Qdrant</div>
+    </footer>
+
+    <script src="/static/app.js"></script>
 </body>
 </html>

@@ -1,18 +1,16 @@
 """
-Hybrid Contextual RAG Ingestion Pipeline (In-Memory Optimized).
-
-Handles document chunking, LLM contextual summarization via llama.cpp, 
-Dense Embeddings, and BM25 Sparse Embeddings for Hybrid Search operations.
-Optimized for RAM-direct CPU execution, eliminating disk I/O.
+Hybrid Contextual RAG Ingestion Pipeline for Nexus AI.
+Handles document chunking, contextual summarization, dense embedding,
+and sparse BM25 embedding directly in RAM for Qdrant vector storage.
 """
 
 import os
 import uuid
 import re
 import logging
+import requests
 from typing import List, Tuple, Any
 
-from llama_cpp import Llama
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance, 
@@ -24,49 +22,39 @@ from qdrant_client.models import (
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 from fastembed import TextEmbedding, SparseTextEmbedding
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO, 
     format="%(asctime)s [%(levelname)s] %(message)s"
 )
 
-# Environment configuration
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QDRANT_STORAGE_DIR = os.path.join(BASE_DIR, "db", "qdrant_local_db")
-LLM_MODEL_PATH = os.path.join(BASE_DIR, "models", "Llama-3.2-3B-Instruct-Q4_K_M.gguf")
+DEFAULT_COLLECTION_NAME = "nexus_ai_knowledge"
+
+AZURE_OPENAI_API_KEY = os.getenv("AZURE_OPENAI_API_KEY")
+AZURE_OPENAI_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT")
+AZURE_OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-4o-mini")
+AZURE_OPENAI_VERSION = os.getenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
 
 
 class VectorDBIngestor:
     """
-    Manages the direct-to-memory ingestion of documents into Qdrant.
-    
-    Configured for Hybrid Search using native CPU FastEmbed models and 
-    a local GGUF LLM for contextual chunk summarization.
+    Manages in-memory document parsing, semantic chunking, and dual-vector embedding.
+    Directly upserts dense and BM25 sparse vectors into local Qdrant collections.
     """
 
-    def __init__(self, collection_name: str = "resolve_ai_knowledge") -> None:
+    def __init__(self, collection_name: str = DEFAULT_COLLECTION_NAME) -> None:
         """
-        Initializes storage, Qdrant client, embedding models, and the LLM.
+        Initializes local vector storage directories, Qdrant client, and FastEmbed models.
+        Ensures vector collection schemas are provisioned for hybrid search.
         """
         self.collection_name = collection_name
         os.makedirs(QDRANT_STORAGE_DIR, exist_ok=True)
         
         try:
             self.client = QdrantClient(path=QDRANT_STORAGE_DIR)
-            
-            logging.info("Initializing FastEmbed embedding models...")
             self.dense_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
             self.sparse_model = SparseTextEmbedding(model_name="Qdrant/bm25")
-            
-            logging.info("Initializing contextual LLM framework...")
-            self.llm = Llama(
-                model_path=LLM_MODEL_PATH,
-                n_ctx=3072, 
-                n_threads=8, 
-                verbose=False
-            )
-            
-            # Ensure collection exists immediately in memory mode
             self._ensure_collection()
             
         except Exception as e:
@@ -75,8 +63,8 @@ class VectorDBIngestor:
 
     def _ensure_collection(self) -> None:
         """
-        Creates the Qdrant collection if it does not already exist.
-        Matches vector configuration to the 'bge-small-en-v1.5' (384 dimensions).
+        Verifies existence of target Qdrant collection or provisions a new hybrid schema.
+        Configures 384-dimensional cosine distance for dense vectors alongside BM25 sparse vectors.
         """
         if not self.client.collection_exists(self.collection_name):
             logging.info(f"Creating Hybrid Qdrant collection: {self.collection_name}")
@@ -92,9 +80,9 @@ class VectorDBIngestor:
 
     def chunk_raw_text(self, source_name: str, content: str) -> Tuple[str, str, List[Any]]:
         """
-        Segments raw text strings into structurally optimized contextual chunks directly in RAM.
+        Splits raw markdown documents across header hierarchies and character boundaries.
+        Extracts structural frontmatter metadata and filters out invalid or trivial fragments.
         """
-        # Strip structural front-matter metadata tags
         if content.startswith("---"):
             try:
                 parts = content.split("---", 2)
@@ -129,30 +117,43 @@ class VectorDBIngestor:
             logging.error(f"Error executing text splitting pipelines for {source_name}: {e}")
             return source_name, content, []
 
-    def _generate_context_with_llm(self, full_doc: str, chunk_txt: str) -> str:
+    def _generate_context_with_llm(self, full_doc: str, chunk_txt: str, header_context: str) -> str:
         """
-        Generates a contextual summary for a chunk using the local LLM.
+        Generates a concise single-sentence contextual summary for a document chunk.
+        Uses Azure OpenAI cloud service if configured or structured contextual metadata.
         """
+        if not (AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT):
+            return f"Context from section: {header_context}" if header_context else "Knowledge context from document."
+
+        endpoint = AZURE_OPENAI_ENDPOINT.rstrip('/')
+        url = f"{endpoint}/openai/deployments/{AZURE_OPENAI_DEPLOYMENT}/chat/completions?api-version={AZURE_OPENAI_VERSION}"
+        headers = {
+            "Content-Type": "application/json",
+            "api-key": AZURE_OPENAI_API_KEY
+        }
         prompt = (
-            f"<document>\n{full_doc[:1500]}...\n</document>\n\n"
+            f"<document>\n{full_doc[:1200]}...\n</document>\n\n"
             f"Here is a chunk:\n<chunk>\n{chunk_txt}\n</chunk>\n\n"
-            "Give a short, 1 sentence summary explaining what this chunk is about in the context of the whole document. Do not answer questions."
+            "Give a short 1 sentence summary explaining what this chunk is about in the context of the whole document."
         )
+        payload = {
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.0,
+            "max_tokens": 50
+        }
         try:
-            response = self.llm.create_chat_completion(
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=50,
-                temperature=0.0
-            )
-            return response["choices"][0]["message"]["content"].strip()
-        except Exception as e:
-            logging.warning(f"Contextual generation failed. Defaulting to fallback. Error: {e}")
-            return "General context from document."
+            response = requests.post(url, headers=headers, json=payload, timeout=8)
+            if response.status_code == 200:
+                data = response.json()
+                return data["choices"][0]["message"]["content"].strip()
+            return f"Context from section: {header_context}"
+        except Exception:
+            return f"Context from section: {header_context}"
 
     def _clean_for_embedding(self, text: str) -> str:
         """
-        Strips markdown formatting noise (links, URLs, header markers) from text
-        before embedding, so vectors represent pure semantic content.
+        Sanitizes raw markdown formatting artifacts, links, and repeated linebreaks.
+        Ensures vector embeddings capture clean semantic information without syntactic noise.
         """
         text = re.sub(r'\[\s*([^\]]+?)\s*\]\s*\([^)]*\)', r'\1', text)
         text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
@@ -161,8 +162,8 @@ class VectorDBIngestor:
 
     def process_and_ingest_memory(self, source_name: str, raw_content: str) -> int:
         """
-        The main public function. Takes a raw string in RAM, chunks it, embeds it, 
-        and directly upserts it to Qdrant without ever touching the hard drive.
+        Orchestrates direct-to-memory chunking, dual embedding, and batch upsert into Qdrant.
+        Stores clean text alongside header contexts and source metadata attributes.
         """
         logging.info(f"Processing in-memory ingestion for: {source_name}")
         _, full_content, chunks = self.chunk_raw_text(source_name, raw_content)
@@ -182,7 +183,7 @@ class VectorDBIngestor:
                 enriched_content = f"{header_prefix}\n{chunk.page_content}"
             
             clean_content = self._clean_for_embedding(enriched_content)
-            ai_context = self._generate_context_with_llm(full_content, clean_content)
+            ai_context = self._generate_context_with_llm(full_content, clean_content, header_context)
             contextual_text = (
                 f"Document: {source_name} | Section: {header_context}\n"
                 f"Summary: {ai_context}\n\n"
@@ -216,7 +217,6 @@ class VectorDBIngestor:
             except Exception as e:
                 logging.error(f"Vector creation failed for chunk {idx} in {source_name}: {e}")
 
-        # Batch upsert to Qdrant
         if points:
             try:
                 batch_size = 100

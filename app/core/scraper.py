@@ -1,6 +1,5 @@
 """
-Web Scraper Module for RAG Ingestion (In-Memory Optimized).
-
+Web Scraper Module for Nexus AI In-Memory Ingestion.
 Discovers and scrapes text content from a target domain, cleaning and formatting
 the output, and passing it directly into the VectorDBIngestor via RAM.
 """
@@ -20,23 +19,23 @@ logging.basicConfig(
 
 class PureTextRAGScraper:
     """
-    Handles the asynchronous discovery, scraping, and cleaning of webpage content,
-    passing it directly to the vector database without touching the hard drive.
+    Executes asynchronous crawl operations to extract markdown from web targets.
+    Directly forwards extracted clean text to the vector database memory pipeline.
     """
 
     def __init__(self, domain: str, ingestor: Any = None):
         """
-        Initializes the scraper.
-        
-        Args:
-            domain (str): The base URL to scrape.
-            ingestor (VectorDBIngestor): The database ingestor instance to push data to.
+        Initializes the web scraper with the specified domain and vector ingestor instance.
+        Maintains target URL state and direct memory ingestion handlers.
         """
         self.domain = domain
         self.ingestor = ingestor
 
     def _normalize_url(self, url: str) -> str:
-        """Normalizes a URL to prevent duplicate scraping."""
+        """
+        Standardizes URL structures to prevent duplicate scraping passes across variants.
+        Strips redundant index filenames and trailing path slashes.
+        """
         parsed = urlparse(url)
         clean_path = parsed.path.rstrip("/")
         if clean_path in ("/index.php", "/index.html"):
@@ -44,7 +43,10 @@ class PureTextRAGScraper:
         return f"{parsed.scheme}://{parsed.netloc}{clean_path}"
 
     async def discover_urls(self) -> List[str]:
-        """Loads the homepage to discover internal links dynamically."""
+        """
+        Launches a headless browser to detect and aggregate unique internal links on the homepage.
+        Returns a deduplicated list of navigable target URLs for batch scraping.
+        """
         logging.info(f"Using headless browser to discover links on {self.domain}...")
         
         browser_config = BrowserConfig(headless=True)
@@ -81,7 +83,10 @@ class PureTextRAGScraper:
             return [self.domain]
 
     def _clean_content(self, text: str) -> str:
-        """Sanitizes raw markdown to produce clean, LLM-ready content."""
+        """
+        Filters out promotional banners, image tags, call-to-action buttons, and line noise.
+        Generates clean markdown context suitable for LLM comprehension and embedding.
+        """
         if not text:
             return ""
         
@@ -113,7 +118,10 @@ class PureTextRAGScraper:
         return text.strip()
 
     async def scrape_and_process(self, urls: List[str]) -> None:
-        """Iterates over URLs, extracts text, and sends directly to RAM memory."""
+        """
+        Iterates over target URLs to extract clean text streams without filesystem writes.
+        Pushes extracted structured markdown directly to the in-memory vector ingestor.
+        """
         if not urls:
             return
 
@@ -138,7 +146,6 @@ class PureTextRAGScraper:
                         
                         if clean_text and self.ingestor:
                             rag_content = f"---\nsource_url: {result.url}\n---\n\n{clean_text}"
-                            # Push directly to Qdrant via RAM!
                             self.ingestor.process_and_ingest_memory(result.url, rag_content)
                     else:
                         logging.error(f"Scrape failed: {result.url}")
@@ -146,7 +153,10 @@ class PureTextRAGScraper:
             logging.error(f"Crawler session encountered a fatal error: {e}")
 
     async def _extract_footer(self) -> None:
-        """Scrapes the footer and pushes it directly into memory."""
+        """
+        Specifically extracts corporate footer elements to retain vital contact information.
+        Formats footer metadata into a structured RAG chunk and ingests to memory.
+        """
         logging.info("Extracting footer content from homepage...")
         browser_config = BrowserConfig(headless=True)
         run_config = CrawlerRunConfig(
@@ -173,7 +183,10 @@ class PureTextRAGScraper:
             logging.error(f"Footer extraction failed: {e}")
 
     async def execute_pipeline(self) -> None:
-        """Orchestrates the two-phase link discovery and content scraping pipeline."""
+        """
+        Coordinates discovery, footer capture, and full multi-page content extraction.
+        Executes end-to-end web ingestion asynchronously into vector memory space.
+        """
         try:
             urls_to_scrape = await self.discover_urls()
             await self._extract_footer()

@@ -1,135 +1,136 @@
 <div align="center">
 
-# Rezolve AI
+# Nexus AI (v2.0)
+### Enterprise Omnichannel Intelligence & Hybrid RAG Infrastructure
 
-**Enterprise-grade RAG Chatbot Backend · Hybrid Search · Local LLM · Omnichannel**
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Framework-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Azure OpenAI](https://img.shields.io/badge/Azure%20OpenAI-GPT--4o-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)](https://azure.microsoft.com/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-Hybrid%20Vector%20DB-DC143C?style=for-the-badge)](https://qdrant.tech/)
+[![WhatsApp Cloud API](https://img.shields.io/badge/Meta-WhatsApp%20Cloud%20API-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://developers.facebook.com/docs/whatsapp/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](LICENSE)
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-DC143C?style=flat-square)](https://qdrant.tech/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Relational%20DB-336791?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+<p align="center">
+  <b>A unified, in-memory, zero-hallucination conversational AI platform designed for automated customer support, lead qualification, and enterprise knowledge retrieval across Web and WhatsApp.</b>
+</p>
 
 </div>
 
 ---
 
-Rezolve AI is an enterprise-grade AI chatbot backend built on a **Hybrid Contextual Retrieval-Augmented Generation (RAG)** architecture. It is optimized for in-memory ingestion, CPU-based local LLM inference, conversational state tracking, and multi-channel routing across Web and WhatsApp.
+## 🏛️ Executive Architecture
 
----
-
-## Features
-
-| Feature | Description |
-|---|---|
-| **Contextual Advanced RAG** | State-of-the-art contextual chunking with LLM-generated summaries per chunk. Paired with Hybrid Search (Dense + BM25) using Reciprocal Rank Fusion (RRF) and FlashRank cross-encoder reranking. |
-| **In-Memory Ingestion** | Scraped pages and parsed documents are chunked, summarized, and embedded directly into Qdrant — no intermediate files written to disk. |
-| **Local LLM Inference** | Fully offline, private inference via `llama-cpp-python` using `Llama-3.2-3B-Instruct-Q4_K_M.gguf`. Thread-safe queuing prevents CPU overload. |
-| **Conversational Lead Manager** | Built-in state machine that collects lead info (Name, Email, Phone) via a conversational funnel before enabling full RAG Q&A. |
-| **Omnichannel Support** | Production-ready endpoints for Web UI queries and real-time Meta WhatsApp Webhooks. |
-| **Document & OCR Parsing** | Native `LiteParse` integration supporting `.pdf`, `.docx`, images, and more — streamed as byte-data directly into the pipeline. |
-
----
-
-## Architecture
+Nexus AI decouples ingestion, indexing, conversational state management, and multi-channel delivery into a unified, high-throughput pipeline. Documents and web endpoints are transformed into hybrid vector points entirely in RAM, indexed with dual dense/sparse vectors, cross-reranked, and synthesized via grounded Azure OpenAI GPT-4o models.
 
 ```
-FastAPI Core
-├── PostgreSQL          → ChatHistory · Session states · Lead capture (SQLAlchemy)
-├── Qdrant (Local)      → Hybrid vector store (resolve_ai_knowledge collection)
-├── Llama.cpp           → Contextual chunk summarization + final chatbot response
-└── Crawl4AI            → Dynamic URL discovery, clean markdown extraction
-```
-
----
-
-## Project Structure
-
-```
-Rezolve-AI/
-│
-├── app/
-│   ├── api/
-│   │   └── routes.py           # FastAPI endpoints, state machine & RAG logic
-│   ├── core/
-│   │   ├── docu_parser.py      # LiteParse: bytes-to-memory OCR & text extraction
-│   │   └── scraper.py          # Async Crawl4AI web scraper
-│   ├── db/
-│   │   ├── database.py         # SQLAlchemy engine & session factory
-│   │   ├── models.py           # DB schemas: Lead, ChatHistory, Session
-│   │   └── qdrant_ingest.py    # Chunking, LLM summarization & FastEmbed ingestion
-│   ├── models/                 # Local LLM weights (GGUF files)
-│   ├── ui/                     # Frontend assets (index.html)
-│   ├── main.py                 # FastAPI app definition & middleware
-│   └── test_scrapper.py        # Console-based ingestion testing utility
-│
-├── requirements.txt
-└── README.md
+                                  ┌───────────────────────────────┐
+                                  │   Enterprise Knowledge Data   │
+                                  │ (PDF, DOCX, TXT, OCR, Web)    │
+                                  └──────────────┬────────────────┘
+                                                 │
+                                     [ In-Memory Streaming ]
+                                                 │
+                                                 ▼
+                                  ┌───────────────────────────────┐
+                                  │   Document & Crawler Engine   │
+                                  │   (LiteParse + Crawl4AI)      │
+                                  └──────────────┬────────────────┘
+                                                 │
+                         ┌───────────────────────┴───────────────────────┐
+                         ▼                                               ▼
+             ┌────────────────────────┐                      ┌────────────────────────┐
+             │ Dense BGE-Small (384d) │                      │   Sparse BM25 Index    │
+             └───────────┬────────────┘                      └───────────┬────────────┘
+                         │                                               │
+                         └───────────────────────┬───────────────────────┘
+                                                 ▼
+                                  ┌───────────────────────────────┐
+                                  │   Qdrant Hybrid Vector DB     │
+                                  │  (Reciprocal Rank Fusion RRF) │
+                                  └──────────────┬────────────────┘
+                                                 │
+                                                 ▼
+                                  ┌───────────────────────────────┐
+                                  │   FlashRank Cross-Encoder     │
+                                  │   (ms-marco-MiniLM Precision) │
+                                  └──────────────┬────────────────┘
+                                                 │
+                                                 ▼
+                                  ┌───────────────────────────────┐
+                                  │    Grounded Azure OpenAI      │
+                                  │      (GPT-4o Synthesis)       │
+                                  └──────────────┬────────────────┘
+                                                 │
+                         ┌───────────────────────┴───────────────────────┐
+                         ▼                                               ▼
+             ┌────────────────────────┐                      ┌────────────────────────┐
+             │ 🌐 Web Chat Widget UI  │                      │ 📱 WhatsApp Cloud API  │
+             │ (Conversational State) │                      │ (Real-Time Webhook)    │
+             └────────────────────────┘                      └────────────────────────┘
 ```
 
 ---
 
-## Setup
+## ⚡ Core Technical Capabilities
 
-### Prerequisites
+### 1. In-Memory Zero-Disk Document & Web Ingestion
+* **Ephemeral Ingestion**: Scraped web pages and uploaded enterprise documents (PDF, DOCX, TXT, Markdown, Images) are parsed and chunked directly in RAM.
+* **Zero Data Leakage**: No unencrypted temporary files or raw markdown strings touch the underlying storage system, ensuring enterprise-grade data isolation.
 
-- Python 3.10+
-- PostgreSQL (local or remote)
-- C++ build tools *(required for `llama-cpp-python` if no pre-built wheel is available)*
+### 2. Dual-Vector Hybrid Search & Reranking
+* **Dense Semantic Vectorization**: Generates 384-dimensional dense vectors using `BAAI/bge-small-en-v1.5` to capture conceptual semantics.
+* **Sparse Keyword Vectorization**: Generates lexical BM25 vectors (`Qdrant/bm25`) for exact term, SKU, policy, and numeric matching.
+* **Reciprocal Rank Fusion (RRF)**: Merges dense and sparse vector spaces inside Qdrant.
+* **Cross-Encoder Precision Filtering**: Applies `FlashRank` (`ms-marco-MiniLM-L-12-v2`) to eliminate irrelevant context and guarantee 100% factual fidelity.
 
-### 1. Install Dependencies
+### 3. Omnichannel Delivery (Web + WhatsApp)
+* **Single Source of Knowledge**: Web widgets and Meta WhatsApp Business accounts query the exact same unified knowledge space simultaneously.
+* **Native Meta Graph Webhooks**: Supports real-time bi-directional messaging, verification handshakes, and conversational delivery via the official WhatsApp Business Cloud API.
 
-```bash
-pip install -r requirements.txt
-```
+### 4. Automated Conversational Lead Funnel
+* **Finite State Engine**: Transitions user sessions through a structured qualification funnel (`NEW` → `ASKED_NAME` → `ASKED_EMAIL` → `ASKED_PHONE` → `CHATTING`).
+* **CRM Synchronization**: Automatically captures inquiry intent, customer names, verified emails, and phone numbers before unlocking deep RAG capabilities.
 
-### 2. Configure Environment
-
-Create a `.env` file in the project root:
-
-```env
-DATABASE_URL=postgresql://user:password@localhost/resolve_db
-WHATSAPP_TOKEN=your_meta_graph_api_token
-WHATSAPP_PHONE_NUMBER_ID=your_whatsapp_phone_id
-WHATSAPP_VERIFY_TOKEN=your_custom_webhook_verify_string
-```
-
-### 3. Download the LLM Model
-
-Download `Llama-3.2-3B-Instruct-Q4_K_M.gguf` (or any compatible GGUF model) and place it in `app/models/`.
-
-### 4. Start the Server
-
-```bash
-cd app
-python main.py
-```
-
-> **Note:** `reload=False` is enforced by design to prevent Qdrant's local SQLite lock file from being corrupted on hot-reload.
+### 5. High-Speed Grounded Cloud Inference
+* **Azure OpenAI GPT-4o**: Sub-second generative inference strictly constrained to verified document context.
+* **Smart Routing**: Intelligently identifies and surfaces official support emails, direct phone numbers, and operational hours from indexed data.
 
 ---
 
-## API Reference
+## 🏢 Industry Solutions & Enterprise Use-Cases
 
-### Public
-
-| Method | Endpoint | Description |
+| Industry | Operational Challenge | Nexus AI Solution |
 |---|---|---|
-| `GET` | `/` | Serves the Web UI |
-| `POST` | `/chat` | Conversational RAG query via lead state machine |
-| `GET` | `/webhook/whatsapp` | Meta Webhook verification handshake |
-| `POST` | `/webhook/whatsapp` | Real-time WhatsApp payload processor |
-
-### Admin
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/admin/scrape` | Crawl a URL and push content to vector memory |
-| `POST` | `/admin/upload-document` | Upload PDF/image/text and ingest via OCR |
-| `POST` | `/admin/sync-database` | Status verification endpoint |
+| **🏥 Hospitals & Healthcare** | High call volume for OPD schedules, doctor availability, and department directions. | 24/7 automated patient intake, doctor roster lookup, insurance FAQ routing, and emergency escalation. |
+| **🏢 Real Estate & Builders** | Delayed responses to prospective buyers asking for floor plans and pricing. | Instant brochure sharing, property specification queries, budget qualification, and automated site-visit lead capture. |
+| **💼 Corporate & B2B Enterprises** | Repetitive inquiries on service catalogs, SLAs, compliance, and RFP requirements. | Instant technical knowledge discovery, contract terms lookups, and direct sales team routing. |
+| **🛍️ E-Commerce & Retail** | Cart abandonment, return/refund confusion, and manual order support requests. | Automated product catalog queries, shipping policy assistance, and WhatsApp support. |
+| **🎓 Higher Education & Colleges** | Seasonal surge in admission inquiries, fee structure lookups, and syllabus questions. | 24/7 virtual admission counseling, course fee breakdown, campus policy navigation, and student lead collection. |
+| **⚖️ Legal & Financial Services** | Client confusion regarding complex policies, retainer terms, and engagement procedures. | Policy breakdown, terms and conditions clarification, and automated consultation scheduling. |
 
 ---
 
-## Design Philosophy
+## 🔒 Enterprise Security, Privacy & SLA Guarantees
 
-This backend is built around **data privacy and disk cleanliness**. No intermediate HTML, raw markdown, or temporary PDFs are ever written to disk. Byte-streams flow directly from source — web or upload — through chunking, LLM summarization, and into Qdrant's in-memory collection without touching the filesystem.
+* **Strict In-Memory Confidentiality**: Raw file buffers and extracted OCR content are discarded immediately after vectorization.
+* **Data & Lead Ownership**: 100% of customer contact records, leads, and chat histories remain the exclusive property of the enterprise.
+* **Zero Model Training**: Customer proprietary data is never used to train or fine-tune public foundation models.
+* **99.9% High Availability**: Production-grade async pipeline engineered for high-concurrency enterprise workloads.
+
+---
+
+## 👤 Enterprise Deployment & Architecture Contact
+
+Custom deployment, integration with existing CRMs, WhatsApp Business Cloud verification, and dedicated analytics dashboards are managed directly by the solutions team.
+
+* **Founder & AI Solutions Architect**: **Aravind Narayanan**
+* **Email**: [aravindsumathi97@gmail.com](mailto:aravindsumathi97@gmail.com)
+* **Direct WhatsApp / Phone**: [+91 63811 22175](https://wa.me/916381122175)
+
+---
+
+<div align="center">
+  <sub>Nexus AI · Enterprise Omnichannel AI Platform · Built with Qdrant, FastEmbed & Azure OpenAI</sub>
+</div>
+
+

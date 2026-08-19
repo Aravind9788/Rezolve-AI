@@ -10,19 +10,22 @@ logging.basicConfig(
 
 class DocumentRAGParser:
     """
-    A parser class for extracting text from documents and saving them as RAG-ready Markdown files.
+    Extracts structured text from heterogeneous file formats including PDF, DOCX, and images.
+    Enables OCR capabilities to convert binary byte streams into clean markdown content.
     """
 
     def __init__(self, output_folder: str = "."):
         """
-        Initializes the parser with OCR enabled and sets the output directory to the root folder by default.
+        Initializes LiteParse with OCR enabled for English language text extraction.
+        Configures the target destination directory for local persistence operations.
         """
         self.output_folder = output_folder
         self.parser = LiteParse(ocr_enabled=True, ocr_language="eng")
 
     def _generate_filepath(self, filename: str) -> str:
         """
-        Generates a sanitized Markdown filepath based on the original filename.
+        Builds a normalized, sanitized Markdown output filepath from input filenames.
+        Replaces whitespace and special characters to ensure valid filesystem paths.
         """
         base_name = os.path.splitext(os.path.basename(filename))[0]
         safe_name = f"doc_{base_name.replace(' ', '_').lower()}.md"
@@ -30,7 +33,8 @@ class DocumentRAGParser:
 
     def _save_for_rag(self, original_filename: str, content: str, filepath: str):
         """
-        Formats the extracted content with RAG metadata and saves it to the specified filepath.
+        Appends front-matter metadata headers to parsed text and writes to disk.
+        Safeguards against empty payloads and logs byte write verification stats.
         """
         if not content or not content.strip():
             logging.warning(f"Skipping {filepath} - no extractable text found.")
@@ -46,7 +50,8 @@ class DocumentRAGParser:
 
     def parse_document(self, file_path: str):
         """
-        Reads a local document file, extracts its text, and saves it as a Markdown file.
+        Reads a local file path, executes OCR and structural parsing via LiteParse.
+        Saves the resulting formatted markdown payload to the configured output directory.
         """
         logging.info(f"Processing document via LiteParse: {file_path}")
         if not os.path.exists(file_path):
@@ -62,7 +67,8 @@ class DocumentRAGParser:
 
     def parse_uploaded_bytes(self, filename: str, file_bytes: bytes) -> str:
         """
-        Processes a raw byte stream from an uploaded document and returns the parsed text directly.
+        Parses raw uploaded document byte-streams directly in RAM without disk I/O.
+        Extracts embedded text and OCR layers to return clean markdown strings.
         """
         logging.info(f"Processing direct byte stream for: {filename}")
         try:
