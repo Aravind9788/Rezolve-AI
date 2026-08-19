@@ -61,7 +61,7 @@ async function sendChatMessage(mode) {
         chatBody.insertAdjacentHTML('beforeend', `
             <div class="wa-bubble-wrap user">
                 <div class="wa-bubble">${escapeHTML(query)}</div>
-                <div class="wa-time-row"><span>${ts}</span> <span>✓✓</span></div>
+                <div class="wa-time-row"><span>${ts}</span> <span>Delivered</span></div>
             </div>`);
     }
     chatBody.scrollTop = chatBody.scrollHeight;
@@ -134,7 +134,7 @@ async function handleDocumentUpload() {
     fd.append('session_id', sandboxSessionId);
 
     btn.disabled = true;
-    statusEl.textContent = `Parsing & embedding ${fi.files.length} document(s) in session RAM...`;
+    statusEl.textContent = `Parsing and embedding ${fi.files.length} document(s) in session RAM...`;
     statusEl.className = 'status-badge loading';
     statusEl.style.display = 'block';
 
@@ -142,7 +142,7 @@ async function handleDocumentUpload() {
         const res = await fetch(`${API_BASE}/admin/upload-document`, { method: 'POST', body: fd });
         const data = await res.json();
         if (res.ok) {
-            statusEl.textContent = '✓ ' + (data.message || 'Indexed in session RAM.');
+            statusEl.textContent = data.message || 'Indexed in session RAM.';
             statusEl.className = 'status-badge success';
         } else {
             statusEl.textContent = data.detail || 'Upload failed.';
@@ -183,7 +183,7 @@ async function handleWebScrape() {
         });
         const data = await res.json();
         if (res.ok) {
-            statusEl.textContent = '✓ ' + (data.message || 'Scraped into session RAM.');
+            statusEl.textContent = data.message || 'Scraped into session RAM.';
             statusEl.className = 'status-badge success';
         } else {
             statusEl.textContent = data.detail || 'Scraping failed.';
@@ -211,7 +211,7 @@ async function resetSandbox() {
         webBody.innerHTML = `
             <div class="msg-bubble-wrap ai">
                 <div class="bubble-txt">
-                    <strong>Sandbox Cleared! 🧹</strong> Your session documents have been wiped from memory. Upload new documents or enter a website URL above to test.
+                    <strong>Sandbox Cleared.</strong> Your session documents have been wiped from memory. Upload new documents or enter a website URL above to test.
                 </div>
             </div>`;
     }
@@ -221,7 +221,7 @@ async function resetSandbox() {
         waBody.innerHTML = `
             <div class="wa-bubble-wrap ai">
                 <div class="wa-bubble">
-                    <strong>Sandbox Reset! 🧹</strong> Ready for fresh document testing.
+                    <strong>Sandbox Reset.</strong> Ready for fresh document testing.
                 </div>
                 <div class="wa-time-row"><span>Just now</span></div>
             </div>`;
@@ -229,7 +229,7 @@ async function resetSandbox() {
 
     const upStatus = document.getElementById('upload-status');
     if (upStatus) {
-        upStatus.textContent = '✓ Session Sandbox reset. Please upload a new file to test.';
+        upStatus.textContent = 'Session Sandbox reset. Please upload a new file to test.';
         upStatus.className = 'status-badge success';
         upStatus.style.display = 'block';
         setTimeout(() => { upStatus.style.display = 'none'; }, 4000);
