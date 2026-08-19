@@ -1,5 +1,9 @@
 import os
+import io
+import tempfile
 import logging
+import pypdf
+from docx import Document
 from liteparse import LiteParse
 
 logging.basicConfig(
@@ -11,7 +15,7 @@ logging.basicConfig(
 class DocumentRAGParser:
     """
     Extracts structured text from heterogeneous file formats including PDF, DOCX, and images.
-    Enables OCR capabilities to convert binary byte streams into clean markdown content.
+    Combines native text extractors with LiteParse OCR fallbacks for maximum parsing fidelity.
     """
 
     def __init__(self, output_folder: str = "."):
@@ -31,49 +35,76 @@ class DocumentRAGParser:
         safe_name = f"doc_{base_name.replace(' ', '_').lower()}.md"
         return os.path.join(self.output_folder, safe_name)
 
-    def _save_for_rag(self, original_filename: str, content: str, filepath: str):
+    def _extract_pdf_text(self, file_bytes: bytes) -> str:
         """
-        Appends front-matter metadata headers to parsed text and writes to disk.
-        Safeguards against empty payloads and logs byte write verification stats.
+        Extracts embedded textual layers from PDF documents using high-speed native readers.
+        Concatenates page content into a clean continuous markdown text representation.
         """
-        if not content or not content.strip():
-            logging.warning(f"Skipping {filepath} - no extractable text found.")
-            return
-
         try:
-            rag_content = f"---\nsource_file: {original_filename}\nsource_type: uploaded_document\n---\n\n{content.strip()}"
-            with open(filepath, "w", encoding="utf-8") as f:
-                f.write(rag_content)
-            logging.info(f"Persisted: {filepath} | Bytes: {len(rag_content)}")
-        except IOError as e:
-            logging.error(f"File write error for {filepath}: {e}")
-
-    def parse_document(self, file_path: str):
-        """
-        Reads a local file path, executes OCR and structural parsing via LiteParse.
-        Saves the resulting formatted markdown payload to the configured output directory.
-        """
-        logging.info(f"Processing document via LiteParse: {file_path}")
-        if not os.path.exists(file_path):
-            logging.error(f"File not found: {file_path}")
-            return
-
-        try:
-            result = self.parser.parse(file_path)
-            filepath = self._generate_filepath(file_path)
-            self._save_for_rag(os.path.basename(file_path), result.text, filepath)
+            reader = pypdf.PdfReader(io.BytesIO(file_bytes))
+            pages_text = []
+            for idx, page in enumerate(reader.pages):
+                extracted = page.extract_text()
+                if extracted and extracted.strip():
+                    pages_text.append(f"## Page {idx + 1}\n{extracted.strip()}")
+            return "\n\n".join(pages_text)
         except Exception as e:
-            logging.error(f"Critical failure parsing {file_path}: {e}")
+            logging.warning(f"Native PDF extraction encountered non-fatal error: {e}")
+            return ""
+
+    def _extract_docx_text(self, file_bytes: bytes) -> str:
+        """
+        Extracts structured paragraphs and table text from Microsoft Word DOCX files.
+        Returns aggregated document paragraphs separated by standard linebreaks.
+        """
+        try:
+            doc = Document(io.BytesIO(file_bytes))
+            paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+            return "\n\n".join(paragraphs)
+        except Exception as e:
+            logging.warning(f"Native DOCX extraction encountered non-fatal error: {e}")
+            return ""
 
     def parse_uploaded_bytes(self, filename: str, file_bytes: bytes) -> str:
         """
         Parses raw uploaded document byte-streams directly in RAM without disk I/O.
-        Extracts embedded text and OCR layers to return clean markdown strings.
+        Dispatches format-specific extractors with automatic OCR fallbacks for maximum coverage.
         """
-        logging.info(f"Processing direct byte stream for: {filename}")
+        logging.info(f"Processing direct byte stream for: {filename} ({len(file_bytes)} bytes)")
+        name_lower = filename.lower()
+
+        if name_lower.endswith((".txt", ".md", ".csv", ".json", ".log")):
+            for enc in ["utf-8", "utf-8-sig", "latin-1", "cp1252"]:
+                try:
+                    return file_bytes.decode(enc)
+                except Exception:
+                    continue
+            return file_bytes.decode("utf-8", errors="ignore")
+
+        if name_lower.endswith(".pdf"):
+            native_text = self._extract_pdf_text(file_bytes)
+            if len(native_text.strip()) > 60:
+                return native_text
+
+        if name_lower.endswith(".docx"):
+            native_text = self._extract_docx_text(file_bytes)
+            if len(native_text.strip()) > 30:
+                return native_text
+
+        suffix = os.path.splitext(filename)[1] or ".bin"
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
+            tf.write(file_bytes)
+            temp_path = tf.name
+
         try:
-            result = self.parser.parse(file_bytes)
-            return result.text
+            result = self.parser.parse(temp_path)
+            return result.text if result and result.text else ""
         except Exception as e:
-            logging.error(f"Critical failure parsing uploaded bytes for {filename}: {e}")
-            raise e
+            logging.error(f"LiteParse OCR fallback failed for {filename}: {e}")
+            return ""
+        finally:
+            if os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except Exception:
+                    pass

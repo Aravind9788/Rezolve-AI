@@ -9,7 +9,7 @@ import uuid
 import re
 import logging
 import requests
-from typing import List, Tuple, Any
+from typing import List, Tuple, Any, Optional, Dict
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
@@ -43,23 +43,30 @@ class VectorDBIngestor:
     Directly upserts dense and BM25 sparse vectors into local Qdrant collections.
     """
 
-    def __init__(self, collection_name: str = DEFAULT_COLLECTION_NAME) -> None:
+    def __init__(
+        self, 
+        collection_name: str = DEFAULT_COLLECTION_NAME,
+        client: Optional[QdrantClient] = None,
+        dense_model: Optional[TextEmbedding] = None,
+        sparse_model: Optional[SparseTextEmbedding] = None
+    ) -> None:
         """
         Initializes local vector storage directories, Qdrant client, and FastEmbed models.
-        Ensures vector collection schemas are provisioned for hybrid search.
+        Reuses shared client and embedding references to avoid duplicate locks and RAM usage.
         """
         self.collection_name = collection_name
         os.makedirs(QDRANT_STORAGE_DIR, exist_ok=True)
         
         try:
-            self.client = QdrantClient(path=QDRANT_STORAGE_DIR)
-            self.dense_model = TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
-            self.sparse_model = SparseTextEmbedding(model_name="Qdrant/bm25")
+            self.client = client if client is not None else QdrantClient(path=QDRANT_STORAGE_DIR)
+            self.dense_model = dense_model if dense_model is not None else TextEmbedding(model_name="BAAI/bge-small-en-v1.5")
+            self.sparse_model = sparse_model if sparse_model is not None else SparseTextEmbedding(model_name="Qdrant/bm25")
             self._ensure_collection()
             
         except Exception as e:
             logging.critical(f"Failed to initialize ingestor dependencies: {e}", exc_info=True)
             raise RuntimeError(f"Initialization failure: {e}")
+
 
     def _ensure_collection(self) -> None:
         """
@@ -160,12 +167,12 @@ class VectorDBIngestor:
         text = re.sub(r'\n{3,}', '\n\n', text)
         return text.strip()
 
-    def process_and_ingest_memory(self, source_name: str, raw_content: str) -> int:
+    def process_and_ingest_memory(self, source_name: str, raw_content: str, session_id: str = "global") -> int:
         """
         Orchestrates direct-to-memory chunking, dual embedding, and batch upsert into Qdrant.
-        Stores clean text alongside header contexts and source metadata attributes.
+        Attaches session token identifiers to vector payloads for ephemeral test isolation.
         """
-        logging.info(f"Processing in-memory ingestion for: {source_name}")
+        logging.info(f"Processing in-memory ingestion for: {source_name} (Session: {session_id})")
         _, full_content, chunks = self.chunk_raw_text(source_name, raw_content)
         
         if not chunks:
@@ -175,7 +182,6 @@ class VectorDBIngestor:
         points = []
         for idx, chunk in enumerate(chunks):
             header_context = " > ".join(chunk.metadata.values()) if chunk.metadata else "General Content"
-            logging.info(f"Processing chunk {idx + 1}/{len(chunks)} for {source_name}")
             
             enriched_content = chunk.page_content
             if chunk.metadata:
@@ -206,6 +212,7 @@ class VectorDBIngestor:
                         id=str(uuid.uuid4()),
                         vector={"dense": dense_vector, "sparse": sparse_vector},
                         payload={
+                            "session_id": session_id,
                             "source_file": source_name,
                             "headers": header_context,
                             "ai_summary_context": ai_context,
@@ -223,8 +230,36 @@ class VectorDBIngestor:
                 for i in range(0, len(points), batch_size):
                     batch = points[i:i + batch_size]
                     self.client.upsert(collection_name=self.collection_name, points=batch)
-                logging.info(f"Successfully upserted {len(points)} chunks for {source_name}.")
+                logging.info(f"Successfully upserted {len(points)} chunks for {source_name} (Session: {session_id}).")
             except Exception as e:
                 logging.critical(f"Bulk upsert failed: {e}", exc_info=True)
                 
         return len(points)
+
+    def clear_session_vectors(self, session_id: str) -> bool:
+        """
+        Deletes all vector points tagged with a specific session identifier.
+        Ensures complete memory sandbox resetting when the user refreshes or leaves.
+        """
+        if not session_id or session_id == "global":
+            return False
+        try:
+            from qdrant_client.models import Filter, FieldCondition, MatchValue, FilterSelector
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=FilterSelector(
+                    filter=Filter(
+                        must=[
+                            FieldCondition(
+                                key="session_id",
+                                match=MatchValue(value=session_id)
+                            )
+                        ]
+                    )
+                )
+            )
+            logging.info(f"Cleared session sandbox vectors for Session [{session_id}]")
+            return True
+        except Exception as e:
+            logging.error(f"Failed to delete session vectors for {session_id}: {e}")
+            return False

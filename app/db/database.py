@@ -1,8 +1,10 @@
 import os
 import logging
+from typing import Optional
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from dotenv import load_dotenv
+
 
 load_dotenv()
 
@@ -10,20 +12,29 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     DATABASE_URL = "sqlite:///./nexus_ai.db"
 
-try:
-    if DATABASE_URL.startswith("sqlite"):
-        engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-    else:
-        engine = create_engine(DATABASE_URL)
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    Base = declarative_base()
-    logging.info(f"Database engine initialized successfully with: {DATABASE_URL.split('@')[-1]}")
-except Exception as e:
-    logging.critical(f"Failed to initialize database engine: {e}")
-    DATABASE_URL = "sqlite:///./nexus_ai.db"
-    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    Base = declarative_base()
+def initialize_database_engine(url: Optional[str]):
+    """
+    Instantiates an operational SQLAlchemy engine with proactive connection validation.
+    Falls back gracefully to embedded SQLite if remote database instances are unreachable.
+    """
+    if url and not url.startswith("sqlite"):
+        try:
+            eng = create_engine(url, pool_pre_ping=True)
+            with eng.connect() as conn:
+                pass
+            logging.info(f"Database engine connected to: {url.split('@')[-1]}")
+            return eng
+        except Exception as e:
+            logging.warning(f"Remote database unreachable ({e}), switching to local SQLite database.")
+    
+    local_url = "sqlite:///./nexus_ai.db"
+    logging.info("Initializing local SQLite storage engine.")
+    return create_engine(local_url, connect_args={"check_same_thread": False})
+
+engine = initialize_database_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
 
 def get_db():
     """

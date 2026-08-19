@@ -13,3 +13,5 @@ liteparse
 sqlalchemy
 psycopg2-binary
 openai
+pypdf
+python-docx

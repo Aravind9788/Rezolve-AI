@@ -12,7 +12,7 @@ import requests
 from typing import List, Tuple, Dict, Any, Optional
 from dotenv import load_dotenv
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, status, Request, Query, Depends
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, status, Request, Query, Depends
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -54,9 +54,16 @@ try:
         model_name="ms-marco-MiniLM-L-12-v2",
         cache_dir=os.path.join(BASE_DIR, "db", "flashrank_cache")
     )
+    shared_ingestor = VectorDBIngestor(
+        collection_name=COLLECTION_NAME,
+        client=client,
+        dense_model=dense_model,
+        sparse_model=sparse_model
+    )
 except Exception as e:
     logging.critical(f"Subsystem Initialization Exception: {e}", exc_info=True)
-    client, dense_model, sparse_model, ranker = None, None, None, None
+    client, dense_model, sparse_model, ranker, shared_ingestor = None, None, None, None, None
+
 
 
 class ChatRequest(BaseModel):
@@ -84,6 +91,7 @@ class ScrapeRequest(BaseModel):
     Specifies the root domain or endpoint address for recursive crawling.
     """
     url: str = Field(..., description="The complete verified root domain or target endpoint address string.")
+    session_id: str = Field(default="global", description="Browser session token identifier.")
 
 
 class GenericResponse(BaseModel):
@@ -157,7 +165,7 @@ async def execute_llm_inference(messages: List[Dict[str, str]]) -> str:
     return "Cloud AI inference service is temporarily unavailable. Please verify API configuration."
 
 
-async def generate_rag_response(user_question: str, history: List[Dict[str, str]]) -> Tuple[str, List[str]]:
+async def generate_rag_response(user_question: str, history: List[Dict[str, str]], session_id: str = "global") -> Tuple[str, List[str]]:
     """
     Executes hybrid dense/sparse vector retrieval, reciprocal rank fusion, and reranking.
     Synthesizes reliable, grounded answers with contact details and terms extracted from docs.
@@ -180,13 +188,25 @@ async def generate_rag_response(user_question: str, history: List[Dict[str, str]
             logging.error(f"Vector construction exception: {vec_err}")
             return "Internal embedding generation failed.", []
 
+        session_filter = None
+        if session_id and session_id != "global":
+            session_filter = models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="session_id",
+                        match=models.MatchValue(value=session_id)
+                    )
+                ]
+            )
+
         try:
             hybrid_results = client.query_points(
                 collection_name=COLLECTION_NAME,
                 prefetch=[
-                    models.Prefetch(query=dense_vector, using="dense", limit=10),
-                    models.Prefetch(query=sparse_vector, using="sparse", limit=10)
+                    models.Prefetch(query=dense_vector, using="dense", limit=10, filter=session_filter),
+                    models.Prefetch(query=sparse_vector, using="sparse", limit=10, filter=session_filter)
                 ],
+                query_filter=session_filter,
                 query=models.FusionQuery(fusion=models.Fusion.RRF),
                 limit=10,
                 with_payload=True
@@ -196,7 +216,7 @@ async def generate_rag_response(user_question: str, history: List[Dict[str, str]
             return "Database retrieval failed.", []
 
         if not hybrid_results.points:
-            return "I apologize, but I don't have that specific information in my knowledge base right now. Please ask about our services or contact our team directly.", []
+            return "No documents or website URLs are currently loaded in your test session sandbox. Please upload a document (PDF, DOCX, TXT, Images) or scrape a website above to test instant RAG answers!", []
 
         passages = [
             {"id": pt.id, "text": pt.payload.get("contextual_text", ""), "meta": pt.payload}
@@ -204,7 +224,7 @@ async def generate_rag_response(user_question: str, history: List[Dict[str, str]
         ]
         reranked_results = ranker.rerank(RerankRequest(query=user_question, passages=passages))
         
-        scored_chunks = [r for r in reranked_results[:5] if r.get("score", 0) > 0.10]
+        scored_chunks = [r for r in reranked_results[:5] if r.get("score", 0) > 0.08]
         top_chunks = scored_chunks[:3] if scored_chunks else reranked_results[:1]
 
         retrieved_contexts = []
@@ -220,7 +240,7 @@ async def generate_rag_response(user_question: str, history: List[Dict[str, str]
                 sources_used.add(source)
 
         if not retrieved_contexts:
-            return "This information is not found in the uploaded documents or knowledge base. Please upload the relevant documents or website URL to enable answers on this topic.", []
+            return "No matching information found in your session documents. Please upload the relevant documents or website URL to enable answers on this topic.", []
 
         combined_context = "\n\n---\n\n".join(retrieved_contexts)
 
@@ -229,7 +249,7 @@ Your knowledge base is strictly built from the unified collection of uploaded do
 
 Strict Operational Directives:
 1. Strict Grounding: Answer ONLY using explicit facts, policies, terms, numbers, and statements from the Knowledge Context below. Never assume or extrapolate unmentioned details.
-2. Ingested Data Only: If the user asks about something not covered in the Knowledge Context, clearly inform them: "This specific information is not available in our uploaded documents or knowledge base. Please provide the relevant documentation or reach out via our official contact channels."
+2. Ingested Data Only: If the user asks about something not covered in the Knowledge Context, clearly inform them: "This specific information is not available in your uploaded session documents. Please provide the relevant documentation or reach out via our official contact channels."
 3. Smart Contact & Policy Extraction: If the Knowledge Context contains contact emails, phone numbers, addresses, working hours, or terms and conditions, extract and clearly present them when the user inquires about help, inquiries, or support.
 4. Clean Formatting: Use structured bullet points, clear spacing, and bold highlights for professional clarity.
 
@@ -263,7 +283,7 @@ async def process_user_state_message(
     Captures name, email, and phone contact parameters before unlocking full RAG dialog.
     """
     if db is None:
-        return await generate_rag_response(user_msg, [])
+        return await generate_rag_response(user_msg, [], session_id=session_id)
 
     session = db.query(DBSessionModel).filter(DBSessionModel.session_id == session_id).first()
     if not session:
@@ -281,7 +301,7 @@ async def process_user_state_message(
 
     if session.state == "NEW":
         lead.initial_inquiry = user_msg
-        rag_ans, sources = await generate_rag_response(user_msg, [])
+        rag_ans, sources = await generate_rag_response(user_msg, [], session_id=session_id)
         appended_answer = (
             f"{rag_ans}\n\n"
             "To assist you further, could you please provide your name?"
@@ -323,7 +343,7 @@ async def process_user_state_message(
         history_records = db.query(ChatHistory).filter(ChatHistory.session_id == session_id).order_by(ChatHistory.timestamp.asc()).all()
         mapped_history = [{"role": record.role, "content": record.content} for record in history_records]
         
-        rag_ans, sources = await generate_rag_response(user_msg, mapped_history)
+        rag_ans, sources = await generate_rag_response(user_msg, mapped_history, session_id=session_id)
         db.add(ChatHistory(session_id=session_id, role="user", content=user_msg))
         db.add(ChatHistory(session_id=session_id, role="assistant", content=rag_ans))
         db.commit()
@@ -446,31 +466,30 @@ async def trigger_website_scrape(request: ScrapeRequest):
     Dispatches asynchronous web crawlers to scrape target website domains.
     Parses clean markdown and embeds content directly into memory vector stores.
     """
-    logging.info(f"Admin request crawling URL: {request.url}")
+    logging.info(f"Admin request crawling URL: {request.url} (Session: {request.session_id})")
     try:
-        ingestor = VectorDBIngestor(collection_name=COLLECTION_NAME)
-        scraper = PureTextRAGScraper(domain=request.url, ingestor=ingestor)
+        scraper = PureTextRAGScraper(domain=request.url, ingestor=shared_ingestor)
         await scraper.execute_pipeline()
 
-        return GenericResponse(status="success", message=f"Successfully crawled and ingested {request.url} into Nexus AI knowledge space.")
+        return GenericResponse(status="success", message=f"Successfully crawled and ingested {request.url} into your active session sandbox.")
     except Exception as e:
         logging.error(f"Web scraping routine failure: {e}", exc_info=True)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
 
 @router.post("/admin/upload-document", response_model=GenericResponse, summary="Process Flat File Upload Ingestion")
-async def upload_and_parse_document(files: List[UploadFile] = File(...)):
+async def upload_and_parse_document(
+    files: List[UploadFile] = File(...),
+    session_id: str = Form("global")
+):
     """
     Receives single or multiple uploaded documents and converts them to vector embeddings.
-    Extracts text using LiteParse OCR and indexes vectors in RAM without local disk writes.
+    Extracts text using LiteParse and pypdf and indexes vectors in RAM tagged with session_id.
     """
     if not files:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No files provided in upload payload.")
 
-    supported_complex_extensions = (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".csv", ".rtf", ".png", ".jpg", ".jpeg")
-    ingestor = VectorDBIngestor(collection_name=COLLECTION_NAME)
     parser = DocumentRAGParser()
-    
     total_processed = 0
     errors = []
 
@@ -479,34 +498,45 @@ async def upload_and_parse_document(files: List[UploadFile] = File(...)):
             continue
         try:
             file_bytes = await file.read()
-            filename_lower = file.filename.lower()
-
-            if filename_lower.endswith((".txt", ".md")):
-                content = file_bytes.decode("utf-8")
-            elif filename_lower.endswith(supported_complex_extensions):
-                content = parser.parse_uploaded_bytes(file.filename, file_bytes)
-                if not content or not content.strip():
-                    errors.append(f"No extractable text in {file.filename}")
-                    continue
-            else:
-                errors.append(f"Unsupported format: {file.filename}")
+            if not file_bytes:
+                errors.append(f"Empty file: {file.filename}")
                 continue
 
-            chunks_ingested = ingestor.process_and_ingest_memory(file.filename, content)
+            content = parser.parse_uploaded_bytes(file.filename, file_bytes)
+            if not content or not content.strip():
+                errors.append(f"No extractable text found in {file.filename}")
+                continue
+
+            chunks_ingested = shared_ingestor.process_and_ingest_memory(file.filename, content, session_id=session_id)
             if chunks_ingested > 0:
                 total_processed += 1
+            else:
+                errors.append(f"Could not chunk content from {file.filename}")
         except Exception as doc_err:
-            logging.error(f"Error processing {file.filename}: {doc_err}")
+            logging.error(f"Error processing {file.filename}: {doc_err}", exc_info=True)
             errors.append(f"Error in {file.filename}: {str(doc_err)}")
 
     if total_processed == 0 and errors:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="; ".join(errors))
 
-    message = f"Successfully processed and indexed {total_processed} document(s) directly into Nexus AI vector memory."
+    message = f"Successfully parsed and indexed {total_processed} document(s) directly into your session sandbox."
     if errors:
         message += f" (Warnings: {'; '.join(errors)})"
 
     return GenericResponse(status="success", message=message)
+
+
+@router.post("/admin/clear-session", response_model=GenericResponse, summary="Reset Ephemeral Session Sandbox")
+async def clear_session_sandbox(session_id: str = Query(..., description="Session identifier to wipe")):
+    """
+    Deletes all vector points and resets conversational lead state for a given session.
+    Guarantees clean slate isolation when testing multiple distinct documents.
+    """
+    logging.info(f"Clearing sandbox data for Session [{session_id}]")
+    if shared_ingestor:
+        shared_ingestor.clear_session_vectors(session_id)
+    return GenericResponse(status="success", message="Sandbox session data cleared successfully.")
+
 
 
 @router.post("/admin/sync-database", response_model=GenericResponse, summary="Synchronize Vector Context Parameters")
